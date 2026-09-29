@@ -1,4 +1,5 @@
 "use client";
+import { OptionSelect } from "@/components/option-select";
 import * as React from "react";
 import { GateApproval } from "@/components/gate-approval";
 import { AssigneeField } from "@/components/assignee-field";
@@ -57,7 +58,7 @@ import {
 } from "@/lib/schema";
 
 const selectClass =
-  "h-9 cursor-pointer rounded-[9px] border border-border bg-[var(--surface-2)] px-[9px] text-[13px] text-[var(--text)] outline-none";
+  "h-9 w-full cursor-pointer rounded-[9px] border border-border bg-[var(--surface-2)] px-[9px] text-[13px] text-[var(--text)] outline-none";
 const fieldLabel = "text-[11px] font-[550] uppercase tracking-[.03em] text-[var(--text-3)]";
 const detailContentClass =
   "rounded-[10px] border border-border bg-[var(--surface-2)] p-[12px_13px] text-[13.5px] leading-[1.55] text-[var(--text-2)] [text-wrap:pretty]";
@@ -458,42 +459,36 @@ function DrawerBody({
         <div className="mb-4 grid grid-cols-2 gap-[10px]">
           <label className="flex flex-col gap-[5px]">
             <span className={fieldLabel}>Status</span>
-            <select
+            <OptionSelect
+              aria-label="Status"
               disabled={readOnly}
               className={selectClass}
               value={closing && !readOnly ? "closed" : bead.status}
-              onChange={(e) => {
-                const next = e.target.value;
+              onValueChange={(next) => {
                 if (next === "closed" && bead.status !== "closed") startClosing();
                 else {
                   cancelClosing();
                   setStatus.mutate({ id: bead.id, status: next });
                 }
               }}
-            >
-              {BEAD_STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {statusLabel(s)}
-                </option>
-              ))}
-            </select>
+              options={BEAD_STATUSES.map((s) => ({ value: s, label: statusLabel(s) }))}
+            />
           </label>
           <label className="flex flex-col gap-[5px]">
             <span className={fieldLabel}>Priority</span>
-            <select
+            <OptionSelect
+              aria-label="Priority"
               disabled={readOnly}
               className={selectClass}
               value={String(bead.priority)}
-              onChange={(e) =>
-                update.mutate({ id: bead.id, patch: { priority: Number(e.target.value) } })
+              onValueChange={(value) =>
+                update.mutate({ id: bead.id, patch: { priority: Number(value) } })
               }
-            >
-              {[0, 1, 2, 3, 4].map((p) => (
-                <option key={p} value={String(p)}>
-                  {p} · {["Critical", "High", "Medium", "Low", "Backlog"][p]}
-                </option>
-              ))}
-            </select>
+              options={[0, 1, 2, 3, 4].map((p) => ({
+                value: String(p),
+                label: `${p} · ${["Critical", "High", "Medium", "Low", "Backlog"][p]}`,
+              }))}
+            />
           </label>
           <AssigneeField bead={bead} />
           <div className="flex flex-col gap-[5px]">

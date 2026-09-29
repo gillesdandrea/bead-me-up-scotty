@@ -1,4 +1,5 @@
 "use client";
+import { OptionSelect } from "@/components/option-select";
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -386,12 +387,13 @@ function UpdatesCard() {
       </div>
       <label className="mt-4 flex items-center justify-between gap-4 text-[13px]">
         Update channel
-        <select aria-label="Update channel" value={prefs.updateChannel}
-          onChange={e => setPrefs({ ...prefs, updateChannel: e.target.value === "development" ? "development" : "stable" })}
-          className="rounded-lg border border-border bg-[var(--surface-2)] p-2">
-          <option value="stable">Stable releases (recommended)</option>
-          <option value="development">Development (main)</option>
-        </select>
+        <OptionSelect aria-label="Update channel" value={prefs.updateChannel}
+          onValueChange={value => setPrefs({ ...prefs, updateChannel: value === "development" ? "development" : "stable" })}
+          options={[
+            { value: "stable", label: "Stable releases (recommended)" },
+            { value: "development", label: "Development (main)" },
+          ]}
+          className="h-auto rounded-lg border border-border bg-[var(--surface-2)] p-2" />
       </label>
       <p className="mt-2 text-[11.5px] text-[var(--text-3)]">
         Stable follows published versions and includes release notes. Development follows the latest

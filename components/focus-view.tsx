@@ -1,4 +1,5 @@
 "use client";
+import { OptionSelect } from "@/components/option-select";
 import * as React from "react";
 import { useApp } from "@/components/app-context";
 import { Icon, typeIconName } from "@/components/icons";
@@ -146,11 +147,9 @@ export function FocusView() {
         <span className="flex-1" />
         <label className="flex items-center gap-2 text-[12px] text-[var(--text-2)]">
           Group by
-          <select value={groupBy} onChange={e => setGroupBy(e.target.value === "assignee" ? "assignee" : "none")}
-            className="h-8 rounded-[8px] border border-border bg-[var(--surface-2)] px-2 text-[var(--text)]">
-            <option value="none">None</option>
-            <option value="assignee">Assignee</option>
-          </select>
+          <OptionSelect aria-label="Group by" value={groupBy} onValueChange={value => setGroupBy(value === "assignee" ? "assignee" : "none")}
+            options={[{ value: "none", label: "None" }, { value: "assignee", label: "Assignee" }]}
+            className="h-8 rounded-[8px] border border-border bg-[var(--surface-2)] px-2 text-[var(--text)]" />
         </label>
         <button aria-pressed={showRecent} onClick={() => { setShowRecent(!showRecent); setShowAllRecent(false); }}
           className="h-8 rounded-[8px] border border-border px-3 text-[12px] aria-pressed:border-[var(--brand)] aria-pressed:bg-[var(--brand-weak)] aria-pressed:text-[var(--brand)]">
