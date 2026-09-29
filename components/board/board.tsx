@@ -23,7 +23,7 @@ import { useUrlFilters } from "@/hooks/use-url-filters";
 import { useUrlState } from "@/hooks/use-url-state";
 import { isBlocked, childrenCountMap } from "@/lib/beads-view";
 import { FilterBar } from "@/components/filter-bar";
-import { matchesFilters, labelOptionsFrom, assigneeOptionsFrom } from "@/lib/filters";
+import { matchesFilters, facetCounts, labelOptionsFrom, assigneeOptionsFrom } from "@/lib/filters";
 import {
   BOARD_COLUMNS as COLUMNS,
   sortBoardCards,
@@ -31,7 +31,6 @@ import {
 } from "@/lib/board-columns";
 import { BeadCardOverlay } from "./bead-card";
 import { Column } from "./column";
-import type { Bead } from "@/lib/schema";
 
 // Whatever is under the pointer wins. pointerWithin sorts its hits by the average distance
 // from the pointer to each rect's corners, so a card beats the much taller column that
@@ -86,16 +85,24 @@ export function Board() {
   const [draggingId, setDraggingId] = React.useState<string | null>(null);
   const [overColumnId, setOverColumnId] = React.useState<string | null>(null);
 
-  const matchFilters = React.useCallback(
-    (b: Bead) => {
-      if (b.issue_type === "epic") return false;
-      if (!showArchived && (b.labels ?? []).includes("archived")) return false;
-      return matchesFilters(b, filters, humanAllowlist);
-    },
-    [filters, showArchived, humanAllowlist],
+  // The beads the board can show at all, before the facet filters apply.
+  const inScope = React.useMemo(
+    () =>
+      beads.filter(
+        (b) =>
+          b.issue_type !== "epic" &&
+          (showArchived || !(b.labels ?? []).includes("archived")),
+      ),
+    [beads, showArchived],
   );
-
-  const visible = React.useMemo(() => beads.filter(matchFilters), [beads, matchFilters]);
+  const visible = React.useMemo(
+    () => inScope.filter((b) => matchesFilters(b, filters, humanAllowlist)),
+    [inScope, filters, humanAllowlist],
+  );
+  const counts = React.useMemo(
+    () => facetCounts(inScope, filters, humanAllowlist),
+    [inScope, filters, humanAllowlist],
+  );
   const columns = React.useMemo(
     () =>
       COLUMNS.map((c) => {
@@ -213,6 +220,7 @@ export function Board() {
           showArchived={showArchived}
           onShowArchived={setShowArchived}
           onClearAllAction={clearFilters}
+          counts={counts}
         />
 
         <label

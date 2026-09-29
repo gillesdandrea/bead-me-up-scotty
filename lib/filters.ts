@@ -167,6 +167,54 @@ export function matchesFilters(b: Bead, f: Filters, humanAllowlist: string[]): b
   return true;
 }
 
+export type Facet = "status" | "type" | "priority" | "origin" | "labels" | "assignee";
+export type FacetCounts = Record<Facet, Map<string, number>>;
+
+/**
+ * For each facet option, how many beads would match if that option were the
+ * facet's only selection: search and every OTHER facet still apply, the facet
+ * itself is ignored. Keys are the options' `value` strings. A bead counts once
+ * under each of its labels, so label counts can overlap.
+ */
+export function facetCounts(beads: Bead[], f: Filters, humanAllowlist: string[]): FacetCounts {
+  const counts: FacetCounts = {
+    status: new Map(),
+    type: new Map(),
+    priority: new Map(),
+    origin: new Map(),
+    labels: new Map(),
+    assignee: new Map(),
+  };
+  const searchOnly: Filters = { ...emptyFilters, search: f.search };
+  const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  for (const b of beads) {
+    if (!matchesFilters(b, searchOnly, humanAllowlist)) continue;
+    const values = {
+      status: [b.status],
+      type: [b.issue_type],
+      priority: [String(b.priority)],
+      origin: [beadOrigin(b, humanAllowlist)],
+      labels: b.labels ?? [],
+      assignee: [beadAssignee(b)],
+    };
+    const pass: Record<Facet, boolean> = {
+      status: !f.status.length || f.status.includes(b.status),
+      type: !f.type.length || f.type.includes(b.issue_type),
+      priority: !f.priority.length || f.priority.includes(b.priority),
+      origin: !f.origin.length || f.origin.includes(values.origin[0]),
+      labels: !f.labels.length || f.labels.some((l) => values.labels.includes(l)),
+      assignee: !f.assignee.length || f.assignee.includes(values.assignee[0]),
+    };
+    const facets = Object.keys(counts) as Facet[];
+    for (const facet of facets) {
+      if (facets.every((other) => other === facet || pass[other])) {
+        for (const v of values[facet]) bump(counts[facet], v);
+      }
+    }
+  }
+  return counts;
+}
+
 /** Immutable toggle of a value in a string array. */
 export function toggleStr(arr: string[], v: string): string[] {
   return arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v];
