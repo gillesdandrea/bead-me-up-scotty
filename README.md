@@ -84,7 +84,8 @@ for AI agents.
 
 Open **Focus** in the project sidebar. It starts with the existing ungrouped
 **In flight**, **Blocked**, and **Next up** columns. In flight includes work
-marked `in_progress` or `hooked`; Next up remains ready P0/P1 work.
+marked `in_progress` or `hooked`; Next up shows ready work in the two highest
+priorities that have any (P0/P1, or P1/P2 when no P0 is ready, and so on).
 
 Choose **Group by → Assignee** in the Focus header to compare each assignee's
 work across those columns. Work without an assignee has its own **No assignee**
@@ -164,7 +165,7 @@ under your OS config dir, not in beads).
 ### Focus view
 
 **Focus** is an optional view for current work: In flight, Blocked, and Next up
-(open, unblocked P0/P1 work). Board is the default whenever you open or reload a
+(open, unblocked work in the two highest priorities that have any). Board is the default whenever you open or reload a
 project. Enable **Use Focus as the default view** in Settings to start in Focus instead. This toggle is off
 by default and saves automatically for all projects in the current browser.
 Lower-priority backlog and completed work remain

@@ -12,10 +12,11 @@ import type { Bead } from "@/lib/schema";
  *
  *   In flight — in_progress or hooked (work claimed or attached to an agent)
  *   Blocked   — blocked status, or open with an unresolved blocking dep
- *   Next up   — open, unblocked, P0/P1 only
+ *   Next up   — open, unblocked, in the two highest priorities that have
+ *               ready work (P0/P1, or P1/P2 when no P0 is ready, and so on)
  *
  * Recently finished work can be shown as an optional fourth column.
- * Everything else (the deep ready pool, P2+ backlog) stays behind
+ * Everything else (the deeper ready pool, the deferred backlog) stays behind
  * the Board/List views — that's the point: an optional screen that answers
  * "what's in flight, what's stuck, what would I pick up next" without scrolling.
  *
@@ -115,13 +116,21 @@ export function FocusView() {
     () => active.filter((b) => isBlocked(b, index) && inLane(b)),
     [active, index, inLane],
   );
-  const nextUp = React.useMemo(
-    () =>
-      active.filter(
-        (b) => b.status === "open" && b.priority <= 1 && !isBlocked(b, index) && inLane(b),
-      ),
-    [active, index, inLane],
-  );
+  // A sliding window: the best priority with ready work plus the one below it,
+  // so the column never empties just because nothing is P0/P1. Worked out
+  // after the lane filter, so each lane shows its own top two priorities.
+  const { nextUp, nextUpTop } = React.useMemo(() => {
+    const ready = active.filter((b) => b.status === "open" && !isBlocked(b, index) && inLane(b));
+    if (!ready.length) return { nextUp: ready, nextUpTop: null };
+    const top = Math.min(...ready.map((b) => b.priority));
+    return { nextUp: ready.filter((b) => b.priority <= top + 1), nextUpTop: top };
+  }, [active, index, inLane]);
+  const nextUpHint =
+    nextUpTop === null
+      ? "ready · top two priorities"
+      : nextUpTop >= 4
+        ? `ready · P${nextUpTop}`
+        : `ready · P${nextUpTop}/P${nextUpTop + 1}`;
 
   const recentlyFinished = active.filter(b => b.status === "closed" && inLane(b))
     .sort((a, b) => completionTime(b) - completionTime(a) || a.id.localeCompare(b.id));
@@ -129,7 +138,7 @@ export function FocusView() {
   const columns: FocusColumn[] = [
     { id: "flight", title: "In flight", hint: "in progress or hooked", items: inFlight },
     { id: "blocked", title: "Blocked", hint: "waiting on a dependency or marked blocked", items: blocked },
-    { id: "next", title: "Next up", hint: "ready · P0/P1", items: nextUp },
+    { id: "next", title: "Next up", hint: nextUpHint, items: nextUp },
     ...(showRecent ? [{ id: "recent", title: "Recently finished", hint: "latest completions", items: recentItems }] : []),
   ];
   const groups = groupBy === "assignee" ? assigneeGroups(columns) : [];
