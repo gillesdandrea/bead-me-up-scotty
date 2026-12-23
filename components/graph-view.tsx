@@ -279,7 +279,7 @@ export function GraphView() {
   // visible by default. Epic scope adds only direct outside neighbors.
   // Type and search run last: filtering first would drop beads whose only live
   // link is to a bead the filter hides.
-  const { nodes, edges, considered, typeCounts } = React.useMemo(() => {
+  const { nodes, edges, considered, typeCounts, unfilteredIds } = React.useMemo(() => {
     const nonArchived = beads.filter((bead) => !(bead.labels ?? []).includes("archived"));
     const graphFilters = { types: typeKey ? typeKey.split(",") : [], search };
     if (effectiveEpicId) {
@@ -291,6 +291,7 @@ export function GraphView() {
         ...epicLayout(filterGraphBeads(visible, graphFilters, index, effectiveEpicId), activateNode, scope.outsideIds),
         considered: scope.beads.length,
         typeCounts: graphTypeCounts(visible, search),
+        unfilteredIds: new Set(visible.map((bead) => bead.id)),
       };
     }
     const visible = liveOnly ? liveGraphBeads(nonArchived) : nonArchived;
@@ -298,13 +299,18 @@ export function GraphView() {
       ...layout(filterGraphBeads(visible, graphFilters, index), activateNode),
       considered: nonArchived.length,
       typeCounts: graphTypeCounts(visible, search),
+      unfilteredIds: new Set(visible.map((bead) => bead.id)),
     };
   }, [beads, index, activateNode, effectiveEpicId, liveOnly, typeKey, search]);
   const hidden = Math.max(0, considered - nodes.length);
   const focus = React.useMemo(() => {
     if (!spotlight || !focusId || !nodes.some(n => n.id === focusId)) return null;
-    return graphNeighborhood(beads, new Set(nodes.map(n => n.id)), focusId);
-  }, [beads, nodes, spotlight, focusId]);
+    // Follow chains through beads that type and search hide, or a blocked bead
+    // could read as "0 upstream".
+    const chain = graphNeighborhood(beads, unfilteredIds, focusId);
+    const shown = nodes.filter(n => chain.all.has(n.id)).length;
+    return { ...chain, hidden: chain.all.size - shown };
+  }, [beads, nodes, unfilteredIds, spotlight, focusId]);
   // Keep React Flow node objects stable while highlighting. Replacing raw
   // nodes discards their measured dimensions and briefly hides click targets.
   const spotlightContext = React.useMemo(() => ({ selected: focusId, active: focus?.all ?? null }), [focusId, focus]);
@@ -414,7 +420,7 @@ export function GraphView() {
               <button onClick={() => setFocusId(null)} title="Clear the dependency spotlight"
                 className="flex h-9 items-center gap-2 rounded-[9px] bg-[var(--brand-weak)] px-3 text-[12px] text-[var(--brand)]">
                 <span className="font-mono">{focusId}</span>
-                <span>{focus.up} upstream · {focus.down} downstream</span>
+                <span>{focus.up} upstream · {focus.down} downstream{focus.hidden > 0 && ` · ${focus.hidden} hidden by filter`}</span>
                 <Icon name="x" size={13} />
               </button>
             ) : <span className="text-[12px] text-[var(--text-3)]">Choose a bead to highlight its blocking chains.</span>}

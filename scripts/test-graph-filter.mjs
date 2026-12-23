@@ -88,6 +88,12 @@ try {
   await counts({ Task: 2, Bug: 2 }, "live-only narrows the counts, the selection itself doesn't");
   await live.uncheck();
 
+  const spotlight = page.getByRole("checkbox", { name: "Spotlight dependencies" });
+  await spotlight.check();
+  await page.locator('.react-flow__node[data-id="b1"]').click();
+  await page.getByText("1 upstream · 0 downstream · 1 hidden by filter", { exact: true }).waitFor();
+  await spotlight.uncheck();
+
   await search.fill("rounding");
   await shows(["s1", "e1", "e2"], "a match keeps the epics above it, through a hidden parent");
   await counts({ Task: 0, Bug: 1 }, "search narrows the counts");
@@ -127,7 +133,7 @@ try {
   assert.equal(await search.inputValue(), "rounding error", "fast typing keeps every keystroke");
   await shows(["s1", "e1", "e2"]);
   assert.deepEqual(errors, []);
-  console.log("PASS: type keeps epics, search keeps matches and their epics, live-only order, type counts, shared URL state, Back, scope and empty-graph recovery");
+  console.log("PASS: type keeps epics, search keeps matches and their epics, live-only order, type counts, Spotlight past hidden beads, shared URL state, Back, scope and empty-graph recovery");
 } finally {
   await browser.close();
 }
