@@ -93,17 +93,22 @@ try {
   await reviewCard.click();
   const drawer = page.getByRole("dialog");
   await drawer.getByText("Status", { exact: true }).waitFor();
-  const statusSelect = drawer.locator("select").first();
-  assert.equal(await statusSelect.locator("option[value='ready_for_review']").count(), 1, "detail drawer can select custom status");
-  assert.equal(await statusSelect.inputValue(), "ready_for_review", "detail drawer preserves custom status");
+  const statusSelect = drawer.getByRole("combobox", { name: "Status", exact: true });
+  assert.equal(await statusSelect.innerText(), "Ready for review", "detail drawer preserves custom status");
+  await statusSelect.click();
+  const writesBefore = writes.length;
+  await page.getByRole("option", { name: "Ready for review", exact: true, selected: true }).click();
+  await page.getByRole("listbox").waitFor({ state: "hidden" });
+  assert.equal(writes.length, writesBefore, "re-picking the current status writes nothing");
   await page.getByTitle("Close", { exact: true }).click();
 
   const readyCard = page.locator('[data-keyboard-bead-id="ready"]').first();
   await readyCard.click();
   const readyDrawer = page.getByRole("dialog");
-  const readySelect = readyDrawer.locator("select").first();
+  const readySelect = readyDrawer.getByRole("combobox", { name: "Status", exact: true });
   const response = page.waitForResponse((r) => r.url().endsWith("/beads/ready/status") && r.request().method() === "POST");
-  await readySelect.selectOption("ready_for_review");
+  await readySelect.click();
+  await page.getByRole("option", { name: "Ready for review", exact: true }).click();
   await response;
   assert.deepEqual(writes.at(-1), { id: "ready", status: "ready_for_review" }, "custom status writes through the normal status endpoint");
   await page.getByTitle("Close", { exact: true }).click();

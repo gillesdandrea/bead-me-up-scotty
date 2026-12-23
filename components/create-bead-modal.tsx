@@ -14,6 +14,7 @@ import { useCreateBead, beadsKey } from "@/hooks/use-beads";
 import { useImageDrop } from "@/hooks/use-image-drop";
 import { useResizableWidth } from "@/hooks/use-resizable-width";
 import { DescriptionContent, hasImageRef } from "@/components/description-content";
+import { OptionSelect } from "@/components/option-select";
 import { api } from "@/lib/api-client";
 import { typeLabel } from "@/lib/beads-view";
 import { isSubmitKey } from "@/lib/keyboard-shortcuts";
@@ -22,7 +23,7 @@ import { BEAD_TYPES, type BeadType } from "@/lib/schema";
 const inputClass =
   "h-[38px] rounded-[9px] border border-border bg-[var(--surface-2)] px-3 text-[13.5px] text-[var(--text)] outline-none focus:border-[var(--brand)]";
 const selectClass =
-  "h-[38px] cursor-pointer rounded-[9px] border border-border bg-[var(--surface-2)] px-[10px] text-[13px] text-[var(--text)] outline-none";
+  "h-[38px] w-full cursor-pointer rounded-[9px] border border-border bg-[var(--surface-2)] px-[10px] text-[13px] text-[var(--text)] outline-none";
 const labelClass = "text-[12px] font-[550] text-[var(--text-2)]";
 
 interface FormState {
@@ -269,27 +270,26 @@ function CreateForm({
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-[6px]">
             <span className={labelClass}>Type</span>
-            <select className={selectClass} value={form.type} onChange={(e) => set("type", e.target.value as BeadType)}>
-              {BEAD_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {typeLabel(t)}
-                </option>
-              ))}
-            </select>
+            <OptionSelect
+              aria-label="Type"
+              className={selectClass}
+              value={form.type}
+              onValueChange={(value) => set("type", value as BeadType)}
+              options={BEAD_TYPES.map((t) => ({ value: t, label: typeLabel(t) }))}
+            />
           </label>
           <label className="flex flex-col gap-[6px]">
             <span className={labelClass}>Priority</span>
-            <select
+            <OptionSelect
+              aria-label="Priority"
               className={selectClass}
               value={String(form.priority)}
-              onChange={(e) => set("priority", Number(e.target.value))}
-            >
-              {[0, 1, 2, 3, 4].map((p) => (
-                <option key={p} value={String(p)}>
-                  {p} · {["Critical", "High", "Medium", "Low", "Backlog"][p]}
-                </option>
-              ))}
-            </select>
+              onValueChange={(value) => set("priority", Number(value))}
+              options={[0, 1, 2, 3, 4].map((p) => ({
+                value: String(p),
+                label: `${p} · ${["Critical", "High", "Medium", "Low", "Backlog"][p]}`,
+              }))}
+            />
           </label>
         </div>
 
@@ -383,14 +383,13 @@ function CreateForm({
         <div className="grid grid-cols-2 gap-3">
           <label className="flex flex-col gap-[6px]">
             <span className={labelClass}>Assignee</span>
-            <select className={selectClass} value={form.assignee} onChange={(e) => set("assignee", e.target.value)}>
-              <option value="">Unassigned</option>
-              {assignees.map((a) => (
-                <option key={a} value={a}>
-                  {a}
-                </option>
-              ))}
-            </select>
+            <OptionSelect
+              aria-label="Assignee"
+              className={selectClass}
+              value={form.assignee}
+              onValueChange={(value) => set("assignee", value)}
+              options={[{ value: "", label: "Unassigned" }, ...assignees.map((a) => ({ value: a, label: a }))]}
+            />
           </label>
           <label className="flex flex-col gap-[6px]">
             <span className={labelClass}>Parent</span>
