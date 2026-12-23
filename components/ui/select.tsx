@@ -71,7 +71,9 @@ function SelectContent({
     "align" | "alignOffset" | "side" | "sideOffset" | "alignItemWithTrigger"
   >) {
   return (
-    <SelectPrimitive.Portal>
+    // Base UI's click-absorbing backdrop has no z-index of its own. At the
+    // sheet and dialog level, a click that dismisses the menu stops there.
+    <SelectPrimitive.Portal className="relative z-50">
       <SelectPrimitive.Positioner
         side={side}
         sideOffset={sideOffset}
