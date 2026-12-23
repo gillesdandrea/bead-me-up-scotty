@@ -151,7 +151,8 @@ export function buildActivity(
         actor: c.author || "unknown",
         origin: originOf(c.author, humanAllowlist),
         action: "commented",
-        detail: markdownPreview(c.text ?? "").slice(0, 120),
+        // Every comment passes here on each refresh, so flatten only its start.
+        detail: markdownPreview((c.text ?? "").slice(0, 2000)).slice(0, 120),
         at: c.created_at,
       });
     });
