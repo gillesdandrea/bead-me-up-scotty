@@ -15,6 +15,7 @@ import {
   fmtDateTime,
 } from "@/lib/beads-view";
 import { reviewLinks } from "@/lib/review-links";
+import { markdownPreview } from "@/lib/markdown-preview";
 import { api } from "@/lib/api-client";
 import type { Bead } from "@/lib/schema";
 
@@ -142,8 +143,8 @@ function GateCard({ gate }: { gate: Bead }) {
         {gate.title}
       </button>
       {gate.description && (
-        <p className="mb-3 line-clamp-3 whitespace-pre-wrap text-[12.5px] leading-[1.5] text-[var(--text-2)]">
-          {gate.description}
+        <p className="mb-3 line-clamp-3 text-[12.5px] leading-[1.5] text-[var(--text-2)]">
+          {markdownPreview(gate.description)}
         </p>
       )}
       <ReviewLinks bead={gate} />
@@ -213,8 +214,8 @@ function NeedsYouCard({ bead }: { bead: Bead }) {
         {bead.title}
       </button>
       {bead.description && (
-        <p className="mb-3 line-clamp-3 whitespace-pre-wrap text-[12.5px] leading-[1.5] text-[var(--text-2)]">
-          {bead.description}
+        <p className="mb-3 line-clamp-3 text-[12.5px] leading-[1.5] text-[var(--text-2)]">
+          {markdownPreview(bead.description)}
         </p>
       )}
       <ReviewLinks bead={bead} />

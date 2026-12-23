@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { Bead } from "./schema";
 import { originOf, type Origin } from "./attribution";
+import { markdownPreview } from "./markdown-preview";
 
 /**
  * Reader for beads' append-only interaction log
@@ -150,7 +151,7 @@ export function buildActivity(
         actor: c.author || "unknown",
         origin: originOf(c.author, humanAllowlist),
         action: "commented",
-        detail: c.text?.slice(0, 120),
+        detail: c.text ? markdownPreview(c.text).slice(0, 120) : undefined,
         at: c.created_at,
       });
     });
