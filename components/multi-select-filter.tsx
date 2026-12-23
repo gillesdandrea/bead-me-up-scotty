@@ -64,11 +64,7 @@ export function MultiSelectFilter({
             {/* A long label wraps instead of pushing the count out of the menu. */}
             <span className={`min-w-0 break-words ${o.count === 0 ? "opacity-50" : ""}`}>{o.label}</span>
             {o.count !== undefined && (
-              <span
-                className={`ml-auto flex-shrink-0 text-[11px] tabular-nums text-[var(--text-3)] ${o.count === 0 ? "opacity-50" : ""}`}
-              >
-                {o.count}
-              </span>
+              <span className="ml-auto flex-shrink-0 text-[11px] tabular-nums text-[var(--text-3)]">{o.count}</span>
             )}
           </DropdownMenuCheckboxItem>
         ))}
