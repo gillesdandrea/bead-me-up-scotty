@@ -30,6 +30,14 @@ check(all.slice(3), 'p3', 'P2/P3', false, 'P3 never brings P4 along');
 check(all.slice(4), '', 'P0–P3', true, 'P4 alone is not shown');
 check([], '', 'P0–P3', false, 'nothing ready');
 check([bead('stuck', 0, blockedBy('p2')), bead('p2', 2)], 'p2', 'P2/P3', false, 'a blocked P0 does not count as ready');
+const gate = (await_type) => bead('gate', 2, { issue_type: 'gate', await_type });
+for (const type of ['human', 'timer', 'gh:run']) {
+  check([gate(type), bead('gated', 1, blockedBy('gate'))], '', 'P0–P3', false, `a ${type} gate is not work to pick up`);
+  check([gate(type), bead('p4', 4)], '', 'P0–P3', true, `a ${type} gate does not hide the P4 text`);
+}
+for (const issue_type of ['molecule', 'merge-request', 'rig']) {
+  check([bead('other', 1, { issue_type }), bead('p3', 3)], 'p3', 'P2/P3', false, `${issue_type} is not work to pick up`);
+}
 for (const status of ['deferred', 'blocked', 'in_progress', 'hooked', 'pinned', 'closed', 'ready_for_review']) {
   check([bead('other', 0, { status }), bead('p3', 3)], 'p3', 'P2/P3', false, `${status} is not ready work`);
   check([bead('other', 4, { status })], '', 'P0–P3', false, `P4 with status ${status} is not ready work`);

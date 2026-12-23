@@ -60,7 +60,8 @@ try {
  await page.keyboard.press('j');
  assert.ok(await selected().count(),'Focus cards participate in keyboard selection');
  await page.keyboard.press('o'); await page.getByRole('dialog').waitFor(); await close();
- await chord('e'); await item('epic').waitFor(); await item('epic').focus();
+ // Focus shows a card for the same epic, so wait for the Epics view itself.
+ await chord('e'); await page.getByRole('heading',{name:'Epics',exact:true}).waitFor(); await item('epic').waitFor(); await item('epic').focus();
  if(await item('epic').getAttribute('aria-expanded')==='true') await page.keyboard.press('Space');
  assert.equal(await page.locator('[data-keyboard-bead-id="epic-child"]').count(),0,'collapsed epic children are not keyboard candidates');
  await page.keyboard.press('Space'); await item('epic-child').waitFor();

@@ -232,6 +232,12 @@ export function blockingDeps(b: Bead, index: Map<string, Bead>): string[] {
     .map((d) => d.depends_on_id);
 }
 
+/**
+ * Types `bd ready` leaves out too. A gate, for one, is P2 by default, but it is
+ * something to wait for or approve (Needs You), not work to pick up.
+ */
+const NOT_WORK_TYPES = new Set(["gate", "molecule", "merge-request", "rig"]);
+
 export type NextUp = {
   items: Bead[];
   /** The priorities `items` was taken from, for the column hint. */
@@ -248,7 +254,9 @@ export type NextUp = {
  * `open` beads count as ready here (which also leaves out custom statuses).
  */
 export function nextUp(beads: Bead[], index: Map<string, Bead>): NextUp {
-  const ready = beads.filter((b) => b.status === "open" && !isBlocked(b, index));
+  const ready = beads.filter(
+    (b) => b.status === "open" && !NOT_WORK_TYPES.has(b.issue_type) && !isBlocked(b, index),
+  );
   const urgent = ready.filter((b) => b.priority <= 1);
   if (urgent.length) return { items: urgent, priorities: "P0/P1", onlyP4: false };
   const items = ready.filter((b) => b.priority <= 3);
