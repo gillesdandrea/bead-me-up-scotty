@@ -15,11 +15,16 @@ import {
 import "@xyflow/react/dist/style.css";
 import { Icon, typeIconName } from "@/components/icons";
 import { useApp } from "@/components/app-context";
+import { SearchBox } from "@/components/filter-bar";
+import { MultiSelectFilter } from "@/components/multi-select-filter";
 import { useAddDep } from "@/hooks/use-beads";
-import { catColor, typeColor, childrenOf } from "@/lib/beads-view";
+import { useUrlFilters } from "@/hooks/use-url-filters";
+import { catColor, typeColor, typeLabel, childrenOf } from "@/lib/beads-view";
+import { toggleStr, type Filters } from "@/lib/filters";
 import { buildEpicGraphScope, graphDependencyLayers } from "@/lib/graph-epic";
+import { filterGraphBeads, graphTypeCounts } from "@/lib/graph-filter";
 import { graphNeighborhood } from "@/lib/graph-neighborhood";
-import { FLOW_DEP_TYPES, type Bead } from "@/lib/schema";
+import { BEAD_TYPES, FLOW_DEP_TYPES, type Bead } from "@/lib/schema";
 
 type BeadNodeData = {
   bead: Bead;
@@ -231,11 +236,24 @@ function epicLayout(
 }
 
 export function GraphView() {
-  const { beads, openDetail, readOnly } = useApp();
+  const { beads, index, meta, openDetail, readOnly } = useApp();
   const [epicId, setEpicId] = React.useState("");
   const [liveOnly, setLiveOnly] = React.useState(false);
   const [spotlight, setSpotlight] = React.useState(false);
   const [focusId, setFocusId] = React.useState<string | null>(null);
+  // The Board/List URL filters. The graph applies type and search only, and
+  // keeps the other facets in the URL for the views that use them.
+  const { filters, setFilters } = useUrlFilters(meta?.statuses);
+  const filterBy = (patch: Partial<Filters>) => {
+    setFilters({ ...filters, ...patch });
+    setFocusId(null);
+  };
+  // Opening a bead changes the URL, which gives `filters` a new identity. Key
+  // on the values so that doesn't replace the nodes.
+  const typeKey = filters.type.join(",");
+  // Deferred, so that redrawing a large graph doesn't hold up typing.
+  const search = React.useDeferredValue(filters.search.trim());
+  const filtered = !!typeKey || !!search;
   const activateNode = React.useCallback((id: string) => {
     if (spotlight) setFocusId(id);
     else openDetail(id);
@@ -259,21 +277,29 @@ export function GraphView() {
 
   // Preserve the original archive exclusion; closed and unlinked work remains
   // visible by default. Epic scope adds only direct outside neighbors.
-  const { nodes, edges, considered } = React.useMemo(() => {
+  // Type and search run last: filtering first would drop beads whose only live
+  // link is to a bead the filter hides.
+  const { nodes, edges, considered, typeCounts } = React.useMemo(() => {
     const nonArchived = beads.filter((bead) => !(bead.labels ?? []).includes("archived"));
+    const graphFilters = { types: typeKey ? typeKey.split(",") : [], search };
     if (effectiveEpicId) {
       const scope = buildEpicGraphScope(nonArchived, effectiveEpicId);
       const visible = liveOnly
         ? liveGraphBeads(scope.beads, new Set([effectiveEpicId]))
         : scope.beads;
       return {
-        ...epicLayout(visible, activateNode, scope.outsideIds),
+        ...epicLayout(filterGraphBeads(visible, graphFilters, index, effectiveEpicId), activateNode, scope.outsideIds),
         considered: scope.beads.length,
+        typeCounts: graphTypeCounts(visible, search),
       };
     }
     const visible = liveOnly ? liveGraphBeads(nonArchived) : nonArchived;
-    return { ...layout(visible, activateNode), considered: nonArchived.length };
-  }, [beads, activateNode, effectiveEpicId, liveOnly]);
+    return {
+      ...layout(filterGraphBeads(visible, graphFilters, index), activateNode),
+      considered: nonArchived.length,
+      typeCounts: graphTypeCounts(visible, search),
+    };
+  }, [beads, index, activateNode, effectiveEpicId, liveOnly, typeKey, search]);
   const hidden = Math.max(0, considered - nodes.length);
   const focus = React.useMemo(() => {
     if (!spotlight || !focusId || !nodes.some(n => n.id === focusId)) return null;
@@ -306,7 +332,7 @@ export function GraphView() {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex flex-shrink-0 flex-wrap items-center gap-3 border-b border-border bg-[var(--surface)] p-[14px_22px]">
-        <div className="flex-1">
+        <div className="min-w-[240px] flex-[3] max-lg:basis-full">
           <h1 className="m-0 text-base font-[650] tracking-[-.01em]">Dependency graph</h1>
           <span className="text-[11.5px] text-[var(--text-3)]">
             {effectiveEpicId
@@ -324,13 +350,25 @@ export function GraphView() {
             {hidden > 0 && (
               <>
                 {" · "}
-                <span title="Turn off Live dependencies only to include closed and unlinked beads.">
+                <span title="Clear the search and the Type filter, and turn off Live dependencies only, to show every bead.">
                   {hidden} hidden by filter
                 </span>
               </>
             )}
           </span>
         </div>
+        <SearchBox value={filters.search} onChange={(value) => filterBy({ search: value })} />
+        <MultiSelectFilter
+          label="Type"
+          options={BEAD_TYPES.filter((t) => t !== "epic").map((t) => ({
+            value: t,
+            label: typeLabel(t),
+            count: typeCounts.get(t) ?? 0,
+          }))}
+          selected={filters.type}
+          onToggle={(v) => filterBy({ type: toggleStr(filters.type, v) })}
+          onClear={() => filterBy({ type: [] })}
+        />
         <select
           aria-label="Graph scope"
           value={effectiveEpicId}
@@ -386,7 +424,7 @@ export function GraphView() {
       <div className="relative min-h-0 flex-1">
         <SpotlightContext.Provider value={spotlightContext}>
         <ReactFlow
-          key={`${effectiveEpicId || "all"}:${liveOnly ? "live" : "complete"}`}
+          key={`${effectiveEpicId || "all"}:${liveOnly ? "live" : "complete"}:${typeKey}:${search}`}
           nodes={nodes}
           edges={shownEdges}
           zoomOnDoubleClick={!spotlight}
@@ -411,16 +449,19 @@ export function GraphView() {
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
             <div className="pointer-events-auto max-w-[360px] rounded-[12px] border border-border bg-[var(--surface)] p-[16px_18px] text-center shadow-[var(--shadow)]">
               <div className="text-[13px] font-[650] text-[var(--text)]">
-                {liveOnly && considered > 0 ? "No live dependencies" : "No beads to show"}
+                {liveOnly && !filtered && considered > 0 ? "No live dependencies" : "No beads to show"}
               </div>
               <p className="m-0 mt-[6px] text-[12px] leading-[1.5] text-[var(--text-2)]">
                 {considered === 0
                   ? "There are no non-archived beads in this project."
                   : "The current filter hides all beads. Show all beads to inspect completed work or create new dependencies."}
               </p>
-              {liveOnly && considered > 0 && (
+              {(liveOnly || filtered) && considered > 0 && (
                 <button
-                  onClick={() => setLiveOnly(false)}
+                  onClick={() => {
+                    setLiveOnly(false);
+                    filterBy({ type: [], search: "" });
+                  }}
                   className="mt-3 rounded-lg border border-border px-3 py-1.5 text-[12px] hover:bg-[var(--surface-2)]"
                 >
                   Show all beads
