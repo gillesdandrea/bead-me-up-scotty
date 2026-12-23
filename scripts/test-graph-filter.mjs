@@ -60,6 +60,10 @@ try {
     await page.keyboard.press("Escape");
     await page.getByRole("menuitemcheckbox").first().waitFor({ state: "detached" });
   };
+  const pickScope = async (name) => {
+    await page.getByRole("combobox", { name: "Graph scope", exact: true }).click();
+    await page.getByRole("option", { name }).click();
+  };
   const params = () => new URL(page.url()).searchParams;
   const live = page.getByRole("checkbox", { name: "Live dependencies only" });
   const all = beads.filter((b) => b.id !== "old").map((b) => b.id);
@@ -92,11 +96,11 @@ try {
 
   await search.fill("search");
   await shows(["e3"], "an epic can be found by name, without its children");
-  await page.getByLabel("Graph scope").selectOption("e1");
+  await pickScope(/^e1 /);
   await shows(["e1"], "the scoped epic always stays");
   await search.fill("");
   await counts({ Task: 1, Bug: 1 }, "the epic scope narrows the counts");
-  await page.getByLabel("Graph scope").selectOption("");
+  await pickScope("All beads");
 
   await search.fill("index");
   await shows(["b1", "t2", "e3"]);
