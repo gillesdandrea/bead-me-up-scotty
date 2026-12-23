@@ -30,9 +30,9 @@ import {
   type BoardColumn,
   type BoardSortMode,
 } from "@/lib/board-columns";
-import type { Bead } from "@/lib/schema";
 import { BeadCardOverlay } from "./bead-card";
 import { Column } from "./column";
+import type { Bead } from "@/lib/schema";
 
 // Whatever is under the pointer wins. pointerWithin sorts its hits by the average distance
 // from the pointer to each rect's corners, so a card beats the much taller column that

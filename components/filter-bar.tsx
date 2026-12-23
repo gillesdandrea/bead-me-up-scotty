@@ -6,9 +6,9 @@ import { typeLabel, statusLabel, prioLabel } from "@/lib/beads-view";
 import { BEAD_TYPES, BUILT_IN_STATUS_INFO, type StatusInfo } from "@/lib/schema";
 import { type Filters, type FacetCounts, emptyFilters, toggleStr, toggleNum } from "@/lib/filters";
 
-/** Attach each option's count, when the caller computed counts for its facet. */
-function withCounts(options: FilterOption[], counts?: Map<string, number>): FilterOption[] {
-  return counts ? options.map((o) => ({ ...o, count: counts.get(o.value) ?? 0 })) : options;
+/** Attach each option's bead count from its facet's counts. */
+function withCounts(options: FilterOption[], counts: Map<string, number>): FilterOption[] {
+  return options.map((o) => ({ ...o, count: counts.get(o.value) ?? 0 }));
 }
 
 /**
@@ -16,8 +16,8 @@ function withCounts(options: FilterOption[], counts?: Map<string, number>): Filt
  * both expose the same controls (status, type, priority, labels, assignee,
  * origin) + archived. Purely presentational: `labelOptions` and
  * `assigneeOptions` are the data-derived facets (the rest come from static
- * enums) and are passed in rather than read from context here. `counts`, when
- * given, shows beside each option how many beads it matches.
+ * enums) and are passed in rather than read from context here. `counts` is
+ * shown beside each option: how many beads it matches.
  */
 export function FilterBar({
   filters,
@@ -38,7 +38,7 @@ export function FilterBar({
   showArchived: boolean;
   onShowArchived: (v: boolean) => void;
   onClearAllAction?: () => void;
-  counts?: FacetCounts;
+  counts: FacetCounts;
 }) {
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
   const searchRef = React.useRef<HTMLInputElement>(null);
@@ -109,7 +109,7 @@ export function FilterBar({
           label="Status"
           options={withCounts(
             (statusOptions.length ? statusOptions : BUILT_IN_STATUS_INFO).map((s) => ({ value: s.name, label: statusLabel(s.name) })),
-            counts?.status,
+            counts.status,
           )}
           selected={filters.status}
           onToggle={(v) => set({ status: toggleStr(filters.status, v) })}
@@ -119,7 +119,7 @@ export function FilterBar({
           label="Type"
           options={withCounts(
             BEAD_TYPES.filter((t) => t !== "epic").map((t) => ({ value: t, label: typeLabel(t) })),
-            counts?.type,
+            counts.type,
           )}
           selected={filters.type}
           onToggle={(v) => set({ type: toggleStr(filters.type, v) })}
@@ -129,7 +129,7 @@ export function FilterBar({
           label="Priority"
           options={withCounts(
             [0, 1, 2, 3, 4].map((p) => ({ value: String(p), label: prioLabel(p) })),
-            counts?.priority,
+            counts.priority,
           )}
           selected={filters.priority.map(String)}
           onToggle={(v) => set({ priority: toggleNum(filters.priority, Number(v)) })}
@@ -138,7 +138,7 @@ export function FilterBar({
         {labelOptions.length > 0 && (
           <MultiSelectFilter
             label="Labels"
-            options={withCounts(labelOptions, counts?.labels)}
+            options={withCounts(labelOptions, counts.labels)}
             selected={filters.labels}
             onToggle={(v) => set({ labels: toggleStr(filters.labels, v) })}
             onClear={() => set({ labels: [] })}
@@ -147,7 +147,7 @@ export function FilterBar({
         {assigneeOptions.length > 0 && (
           <MultiSelectFilter
             label="Assignee"
-            options={withCounts(assigneeOptions, counts?.assignee)}
+            options={withCounts(assigneeOptions, counts.assignee)}
             selected={filters.assignee}
             onToggle={(v) => set({ assignee: toggleStr(filters.assignee, v) })}
             onClear={() => set({ assignee: [] })}
@@ -160,7 +160,7 @@ export function FilterBar({
               { value: "human", label: "Human" },
               { value: "agent", label: "Agent" },
             ],
-            counts?.origin,
+            counts.origin,
           )}
           selected={filters.origin}
           onToggle={(v) => set({ origin: toggleStr(filters.origin, v) })}
