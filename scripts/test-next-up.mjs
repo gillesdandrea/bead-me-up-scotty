@@ -71,8 +71,11 @@ if (base) {
     await column.getByText('1 · ready · P2/P3', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'All', exact: true }).click();
 
-    const group = page.getByRole('combobox', { name: 'Group by' });
-    await group.selectOption('assignee');
+    const groupBy = async (name) => {
+      await page.getByRole('combobox', { name: 'Group by' }).click();
+      await page.getByRole('option', { name, exact: true }).click();
+    };
+    await groupBy('Assignee');
     const row = (label) => page.getByRole('region', { name: `Assignee: ${label}`, exact: true });
     await row('Alice').waitFor();
     assert.equal(await ids(row('Alice')), 'alice-p1');
@@ -81,7 +84,7 @@ if (base) {
     assert.equal(await row('Dave').count(), 0, 'P4 work alone adds no row');
     await page.getByText('2 next up').waitFor();
 
-    await group.selectOption('none');
+    await groupBy('None');
     beads = beads.filter((b) => b.priority === 4);
     await column.getByText('Only P4 (Backlog) work is ready.').waitFor();
     assert.equal(await ids(), '');
