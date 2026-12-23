@@ -14,5 +14,14 @@ assert.equal(markdownPreview('**Bold**, *it*, `code`, ~~old~~ and [the PR](https
 assert.equal(markdownPreview('agent.session_stale and 2 * 3 * 4 stay as written'),'agent.session_stale and 2 * 3 * 4 stay as written','intraword underscores and spaced stars survive');
 assert.equal(markdownPreview('**`*.ts` and `*.js`** call `__init__`'),'*.ts and *.js call __init__','code keeps its stars and underscores');
 assert.equal(markdownPreview('Run:\n\n```sh\n# setup\nnpm ci\n```\n\n---\n\n* * *\n\nDone.'),'Run: # setup npm ci Done.','fences and rules drop, code keeps its content');
+assert.equal(markdownPreview('## Approved'),'Approved','a heading with nothing after it gets no colon');
+assert.equal(markdownPreview('Changed *.ts and *.tsx files, 2 ** 3 and 4 ** 5'),'Changed *.ts and *.tsx files, 2 ** 3 and 4 ** 5','globs and spaced operators are not emphasis');
+assert.equal(markdownPreview('_a snake_case name_ and ***both***'),'a snake_case name and both','emphasis can hold underscores and nest');
+assert.equal(markdownPreview('**https://ci.example.com/_build_/1** and <https://x.dev/__tests__/a>'),'https://ci.example.com/_build_/1 and https://x.dev/__tests__/a','URLs keep their underscores');
+assert.equal(markdownPreview('\\*not\\* bold, snake \\_x\\_'),'*not* bold, snake _x_','escaped markers show as the character');
+assert.equal(markdownPreview('[a](http://x/y_(z)) ![b](c(d).png) [![e](f)](g) end'),'a end','URLs may hold parentheses and badges go');
+assert.equal(markdownPreview('1. ```sh\n   # c\n   ~~~\n   npm ci\n   ```\n\n## Next\n- **Fix** it'),'# c ~~~ npm ci Next: Fix it','a fence may open on a list marker and closes only on its own kind');
+assert.equal(markdownPreview('```js inline``` then **bold**\n**x** y'),'js inline then bold x y','triple-backtick code within a line is not a fence');
+assert.equal(markdownPreview('Lone ` tick\n\nThen **`x*`** and ``a`b``, ` more'),'Lone ` tick Then x* and a`b, ` more','code spans pair only within a block and with a run of the same length');
 assert.equal(markdownPreview(''),'','no text, no preview');
 console.log('PASS: markdown previews flatten headings, blocks, lists and inline markers into one line');
