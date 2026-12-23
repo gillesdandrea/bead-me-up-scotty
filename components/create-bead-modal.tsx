@@ -236,6 +236,8 @@ function CreateForm({
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isSubmitKey(e)) {
+        // In an open select menu, Enter only picks the option.
+        if ((e.target as Element).closest('[data-slot="select-content"]')) return;
         e.preventDefault();
         submitRef.current();
       }

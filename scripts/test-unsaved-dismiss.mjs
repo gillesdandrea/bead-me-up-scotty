@@ -34,6 +34,29 @@ try {
   await clickOutside();
   await dialog.waitFor({ state: 'detached' }); // an empty form still closes on a stray click
 
+  // A click that dismisses a select menu does nothing else.
+  const menu = page.getByRole('listbox');
+  await page.keyboard.press('n');
+  await dialog.getByRole('combobox', { name: 'Priority', exact: true }).click();
+  await menu.waitFor();
+  await clickOutside();
+  await menu.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(300);
+  assert.equal(await dialog.count(), 1, 'dismissing a menu keeps the create dialog open');
+
+  // Cmd/Ctrl+Enter in an open menu picks the option; it does not create the bead.
+  await page.getByPlaceholder('What needs doing?').fill('Not yet');
+  await dialog.getByRole('combobox', { name: 'Priority', exact: true }).click();
+  await menu.waitFor();
+  await page.getByRole('option', { name: '0 · Critical', exact: true }).hover();
+  await page.keyboard.press('Control+Enter');
+  await menu.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(300);
+  assert.equal(await dialog.count(), 1, 'the create dialog stays open');
+  assert.deepEqual(writes, [], 'no bead is created from an open menu');
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+
   await page.keyboard.press('n');
   const title = page.getByPlaceholder('What needs doing?');
   await title.fill('Half-written bead');
@@ -56,6 +79,21 @@ try {
   await comment.fill('');
   await clickOutside();
   await dialog.waitFor({ state: 'detached' }); // nothing unsaved: closes as before
+
+  // ── Detail drawer: select menu ─────────────────────────────────────────────
+  await item('alpha').focus();
+  await page.keyboard.press('o');
+  const archive = await dialog.getByTitle('Archive (close + label)', { exact: true }).elementHandle();
+  await dialog.getByRole('combobox', { name: 'Priority', exact: true }).click();
+  await menu.waitFor();
+  const box = await archive.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await menu.waitFor({ state: 'hidden' });
+  await page.waitForTimeout(300);
+  assert.equal(await dialog.count(), 1, 'dismissing a menu keeps the drawer open');
+  assert.deepEqual(writes, [], 'dismissing a menu does not press the button under it');
+  await dialog.getByTitle('Close', { exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
 
   // ── Detail drawer: title/description edit ──────────────────────────────────
   await item('alpha').focus();
