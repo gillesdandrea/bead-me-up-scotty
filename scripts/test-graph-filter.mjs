@@ -48,6 +48,13 @@ try {
     });
   };
   const search = page.locator("input[data-search]");
+  // Escape does nothing until the open menu has the focus, and a closing menu
+  // keeps its options in the page: wait for both, or the next step races it.
+  const closeMenu = async () => {
+    await page.waitForFunction(() => document.activeElement?.closest('[role="menu"]'));
+    await page.keyboard.press("Escape");
+    await page.getByRole("menuitemcheckbox").first().waitFor({ state: "detached" });
+  };
   // An option's accessible name ends with its bead count.
   const counts = async (expected, why) => {
     // The focused search box widens over the Type button, so leave it first.
@@ -57,8 +64,7 @@ try {
       await page.getByRole("menuitemcheckbox", { name: `${type} ${count}`, exact: true }).waitFor()
         .catch(() => assert.fail(`${why}: ${type} should count ${count}`));
     }
-    await page.keyboard.press("Escape");
-    await page.getByRole("menuitemcheckbox").first().waitFor({ state: "detached" });
+    await closeMenu();
   };
   const params = () => new URL(page.url()).searchParams;
   const live = page.getByRole("checkbox", { name: "Live dependencies only" });
@@ -71,7 +77,7 @@ try {
   await page.getByRole("button", { name: /^Type/ }).click();
   assert.equal(await page.getByRole("menuitemcheckbox", { name: /^Epic/ }).count(), 0);
   await page.getByRole("menuitemcheckbox", { name: "Bug 3", exact: true }).click();
-  await page.keyboard.press("Escape");
+  await closeMenu();
   await shows(["e1", "e2", "e3", "s1", "b1", "b2"], "a type keeps its beads and every epic");
   assert.equal(params().get("type"), "bug");
   assert.equal(params().get("status"), "open", "other facets stay in the URL");
