@@ -232,6 +232,30 @@ export function blockingDeps(b: Bead, index: Map<string, Bead>): string[] {
     .map((d) => d.depends_on_id);
 }
 
+export type NextUp = {
+  items: Bead[];
+  /** The priorities `items` was taken from, for the column hint. */
+  priorities: string;
+  /** Nothing to show, although P4 work is ready. */
+  onlyP4: boolean;
+};
+
+/**
+ * Focus's "Next up": ready P0/P1 work or, only when there is none, ready P2/P3.
+ *
+ * Neither kind of "Backlog" gets in. P4 is the priority with that name and is
+ * never shown; the Board's Backlog column is the `deferred` status, and only
+ * `open` beads count as ready here (which also leaves out custom statuses).
+ */
+export function nextUp(beads: Bead[], index: Map<string, Bead>): NextUp {
+  const ready = beads.filter((b) => b.status === "open" && !isBlocked(b, index));
+  const urgent = ready.filter((b) => b.priority <= 1);
+  if (urgent.length) return { items: urgent, priorities: "P0/P1", onlyP4: false };
+  const items = ready.filter((b) => b.priority <= 3);
+  if (items.length) return { items, priorities: "P2/P3", onlyP4: false };
+  return { items, priorities: "P0–P3", onlyP4: ready.length > 0 };
+}
+
 /**
  * The bead's parent, whatever its type. Resolved from the parent-child
  * dependency EDGE — never `bead.parent`, which `bd export --json` omits, so an

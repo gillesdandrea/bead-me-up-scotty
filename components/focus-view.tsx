@@ -3,7 +3,7 @@ import * as React from "react";
 import { useApp } from "@/components/app-context";
 import { Icon, typeIconName } from "@/components/icons";
 import { PriorityChip } from "@/components/board/bead-card";
-import { isBlocked, blockingDeps, relTime, fmtDateTime, typeColor, catColor } from "@/lib/beads-view";
+import { isBlocked, blockingDeps, nextUp, relTime, fmtDateTime, typeColor, catColor, type NextUp } from "@/lib/beads-view";
 import type { Bead } from "@/lib/schema";
 
 /**
@@ -11,10 +11,10 @@ import type { Bead } from "@/lib/schema";
  *
  *   In flight — in_progress or hooked (work claimed or attached to an agent)
  *   Blocked   — blocked status, or open with an unresolved blocking dep
- *   Next up   — open, unblocked, P0/P1 only
+ *   Next up   — open, unblocked, P0/P1, or P2/P3 when no P0/P1 is ready
  *
  * Recently finished work can be shown as an optional fourth column.
- * Everything else (the deep ready pool, P2+ backlog) stays behind
+ * Everything else (the deeper ready pool, P4, deferred work) stays behind
  * the Board/List views — that's the point: an optional screen that answers
  * "what's in flight, what's stuck, what would I pick up next" without scrolling.
  *
@@ -25,7 +25,8 @@ import type { Bead } from "@/lib/schema";
 
 const ARCHIVED = "archived";
 const RECENT_LIMIT = 7;
-type FocusColumn = { id: string; title: string; hint: string; items: Bead[] };
+const ONLY_P4 = "Only P4 (Backlog) work is ready.";
+type FocusColumn = { id: string; title: string; hint: string; items: Bead[]; empty?: string };
 
 function completionDate(bead: Bead): string | undefined {
   // Invalid/missing completion dates fall back to the last known update.
@@ -44,7 +45,19 @@ function assigneeKey(bead: Bead): string {
   return bead.assignee?.trim() ? `person:${bead.assignee.trim()}` : "none";
 }
 
-function assigneeGroups(columns: FocusColumn[]) {
+/** Next up worked out for each assignee on their own beads. */
+function nextUpByAssignee(beads: Bead[], index: Map<string, Bead>): Map<string, NextUp> {
+  const byAssignee = new Map<string, Bead[]>();
+  for (const bead of beads) {
+    const key = assigneeKey(bead);
+    const own = byAssignee.get(key);
+    if (own) own.push(bead);
+    else byAssignee.set(key, [bead]);
+  }
+  return new Map([...byAssignee].map(([key, own]) => [key, nextUp(own, index)]));
+}
+
+function assigneeGroups(columns: FocusColumn[], next: Map<string, NextUp>) {
   const groups = new Map<string, { key: string; label: string; columns: FocusColumn[]; active: boolean }>();
   for (const [columnIndex, column] of columns.entries()) {
     for (const bead of column.items) {
@@ -52,7 +65,8 @@ function assigneeGroups(columns: FocusColumn[]) {
       let group = groups.get(key);
       if (!group) {
         group = { key, label: bead.assignee?.trim() || "No assignee",
-          columns: columns.map(c => ({ ...c, items: [] })), active: false };
+          columns: columns.map(c => ({ ...c, items: [],
+            empty: c.id === "next" && next.get(key)?.onlyP4 ? ONLY_P4 : undefined })), active: false };
         groups.set(key, group);
       }
       group.columns[columnIndex].items.push(bead);
@@ -114,13 +128,14 @@ export function FocusView() {
     () => active.filter((b) => isBlocked(b, index) && inLane(b)),
     [active, index, inLane],
   );
-  const nextUp = React.useMemo(
-    () =>
-      active.filter(
-        (b) => b.status === "open" && b.priority <= 1 && !isBlocked(b, index) && inLane(b),
-      ),
+  // Worked out after the lane filter, so each lane gets its own P0/P1 or P2/P3.
+  const next = React.useMemo(() => nextUp(active.filter(inLane), index), [active, index, inLane]);
+  const nextByAssignee = React.useMemo(
+    () => nextUpByAssignee(active.filter(inLane), index),
     [active, index, inLane],
   );
+  const nextItems =
+    groupBy === "assignee" ? [...nextByAssignee.values()].flatMap((n) => n.items) : next.items;
 
   const recentlyFinished = active.filter(b => b.status === "closed" && inLane(b))
     .sort((a, b) => completionTime(b) - completionTime(a) || a.id.localeCompare(b.id));
@@ -128,10 +143,11 @@ export function FocusView() {
   const columns: FocusColumn[] = [
     { id: "flight", title: "In flight", hint: "in progress or hooked", items: inFlight },
     { id: "blocked", title: "Blocked", hint: "waiting on a dependency or marked blocked", items: blocked },
-    { id: "next", title: "Next up", hint: "ready · P0/P1", items: nextUp },
+    { id: "next", title: "Next up", hint: `ready · ${next.priorities}`, items: nextItems,
+      empty: next.onlyP4 ? ONLY_P4 : undefined },
     ...(showRecent ? [{ id: "recent", title: "Recently finished", hint: "latest completions", items: recentItems }] : []),
   ];
-  const groups = groupBy === "assignee" ? assigneeGroups(columns) : [];
+  const groups = groupBy === "assignee" ? assigneeGroups(columns, nextByAssignee) : [];
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -140,7 +156,7 @@ export function FocusView() {
           <h1 className="m-0 text-base font-[650] tracking-[-.01em]">Focus</h1>
           <span className="text-[11.5px] text-[var(--text-3)]">
             what&rsquo;s happening now · {inFlight.length} in flight · {blocked.length} blocked ·{" "}
-            {nextUp.length} next up
+            {nextItems.length} next up
           </span>
         </div>
         <span className="flex-1" />
@@ -195,7 +211,7 @@ export function FocusView() {
         </div>
       ) : (
         <div className="bd-scroll min-h-0 flex-1 overflow-auto p-[18px_22px]">
-          {groups.length === 0 ? <p className="p-4 text-[13px] text-[var(--text-3)]">No matching work. Try another lane or include recently finished work.</p> : (
+          {groups.length === 0 ? <p className="p-4 text-[13px] text-[var(--text-3)]">{next.onlyP4 ? ONLY_P4 : "No matching work. Try another lane or include recently finished work."}</p> : (
             <div className="min-w-max">
               <div className="sticky top-0 z-10 mb-2 flex gap-4 bg-[var(--bg)] py-2" aria-hidden="true">
                 <div className="w-[160px] shrink-0 text-[12px] font-medium text-[var(--text-3)]">Assignee</div>
@@ -227,7 +243,7 @@ function FocusColumnView({ column, grouped = false }: { column: FocusColumn; gro
         <span className="text-[11px] text-[var(--text-3)]">{column.items.length} · {column.hint}</span>
       </div>}
       <div className={`rounded-[12px] border border-border bg-[var(--surface-2)] p-2 ${grouped ? "min-h-[70px]" : "bd-scroll min-h-0 flex-1 overflow-y-auto"}`}>
-        {column.items.length === 0 ? <div className="p-4 text-center text-[12px] text-[var(--text-3)]">Nothing here.</div> : (
+        {column.items.length === 0 ? <div className="p-4 text-center text-[12px] text-[var(--text-3)]">{column.empty ?? "Nothing here."}</div> : (
           <div className="flex flex-col gap-2">{column.items.map(b => (
             <FocusCard key={b.id} bead={b} showBlockers={column.id === "blocked"} />
           ))}</div>
