@@ -27,8 +27,10 @@ import { matchesFilters, facetCounts, labelOptionsFrom, assigneeOptionsFrom } fr
 import {
   buildBoardColumns,
   sortBoardCards,
+  type BoardColumn,
   type BoardSortMode,
 } from "@/lib/board-columns";
+import type { Bead } from "@/lib/schema";
 import { BeadCardOverlay } from "./bead-card";
 import { Column } from "./column";
 
@@ -116,34 +118,36 @@ export function Board() {
   const hiddenByLayout = customOnly
     ? visible.filter((bead) => !statusesInBoard.has(bead.status)).length
     : 0;
-  // Like the header total, leaves out beads the custom-only layout has no column for.
+  const columnShows = React.useCallback(
+    (c: BoardColumn, b: Bead) => {
+      if (!c.test(b, isBlocked(b, index))) return false;
+      // Done column: optionally keep only beads closed within the chosen window.
+      if (c.id !== "done" || doneWindow === null) return true;
+      const t = Date.parse(b.closed_at || b.updated_at || "");
+      return Number.isFinite(t) && t >= now - doneWindow * 86_400_000;
+    },
+    [index, doneWindow, now],
+  );
+  // Only beads some column shows, so a count matches the cards its option leaves.
   const counts = React.useMemo(
     () =>
       facetCounts(
-        customOnly ? inScope.filter((b) => statusesInBoard.has(b.status)) : inScope,
+        inScope.filter((b) => boardColumns.some((c) => columnShows(c, b))),
         filters,
         humanAllowlist,
       ),
-    [inScope, customOnly, statusesInBoard, filters, humanAllowlist],
+    [inScope, boardColumns, columnShows, filters, humanAllowlist],
   );
   const columns = React.useMemo(
     () =>
       boardColumns.map((c) => {
-        let cards = visible.filter((b) => c.test(b, isBlocked(b, index)));
-        // Done column: optionally keep only beads closed within the chosen window.
-        if (c.id === "done" && doneWindow !== null) {
-          const cutoff = now - doneWindow * 86_400_000;
-          cards = cards.filter((b) => {
-            const t = Date.parse(b.closed_at || b.updated_at || "");
-            return Number.isFinite(t) && t >= cutoff;
-          });
-        }
+        const cards = visible.filter((b) => columnShows(c, b));
         return {
           col: c,
           cards: sortBoardCards(cards, boardPrefs.sortMode, orders[c.id]),
         };
       }),
-    [visible, index, orders, boardPrefs.sortMode, doneWindow, now, boardColumns],
+    [visible, columnShows, orders, boardPrefs.sortMode, boardColumns],
   );
 
   // Hide the Blocked column when it's empty, unless the user pinned it to always
