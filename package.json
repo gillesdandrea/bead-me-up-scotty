@@ -18,9 +18,9 @@
     "node": ">=20"
   },
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 50771",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 50771",
     "serve": "node scripts/serve.mjs",
     "lint": "eslint"
   },
