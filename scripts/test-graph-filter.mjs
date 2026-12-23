@@ -48,6 +48,13 @@ try {
     });
   };
   const search = page.locator("input[data-search]");
+  // Escape does nothing until the open menu has the focus, and a closing menu
+  // keeps its options in the page: wait for both, or the next step races it.
+  const closeMenu = async () => {
+    await page.waitForFunction(() => document.activeElement?.closest('[role="menu"]'));
+    await page.keyboard.press("Escape");
+    await page.getByRole("menuitemcheckbox").first().waitFor({ state: "detached" });
+  };
   // An option's accessible name ends with its bead count.
   const counts = async (expected, why) => {
     // The focused search box widens over the Type button, so leave it first.
@@ -57,8 +64,7 @@ try {
       await page.getByRole("menuitemcheckbox", { name: `${type} ${count}`, exact: true }).waitFor()
         .catch(() => assert.fail(`${why}: ${type} should count ${count}`));
     }
-    await page.keyboard.press("Escape");
-    await page.getByRole("menuitemcheckbox").first().waitFor({ state: "detached" });
+    await closeMenu();
   };
   const pickScope = async (name) => {
     await page.getByRole("combobox", { name: "Graph scope", exact: true }).click();
@@ -75,7 +81,7 @@ try {
   await page.getByRole("button", { name: /^Type/ }).click();
   assert.equal(await page.getByRole("menuitemcheckbox", { name: /^Epic/ }).count(), 0);
   await page.getByRole("menuitemcheckbox", { name: "Bug 3", exact: true }).click();
-  await page.keyboard.press("Escape");
+  await closeMenu();
   await shows(["e1", "e2", "e3", "s1", "b1", "b2"], "a type keeps its beads and every epic");
   assert.equal(params().get("type"), "bug");
   assert.equal(params().get("status"), "open", "other facets stay in the URL");
@@ -85,6 +91,12 @@ try {
   await shows(["e1", "e2", "e3", "s1", "b1"], "a bead whose live link is to a hidden type stays");
   await counts({ Task: 2, Bug: 2 }, "live-only narrows the counts, the selection itself doesn't");
   await live.uncheck();
+
+  const spotlight = page.getByRole("checkbox", { name: "Spotlight dependencies" });
+  await spotlight.check();
+  await page.locator('.react-flow__node[data-id="b1"]').click();
+  await page.getByText("1 upstream · 0 downstream · 1 hidden by filter", { exact: true }).waitFor();
+  await spotlight.uncheck();
 
   await search.fill("rounding");
   await shows(["s1", "e1", "e2"], "a match keeps the epics above it, through a hidden parent");
@@ -125,7 +137,7 @@ try {
   assert.equal(await search.inputValue(), "rounding error", "fast typing keeps every keystroke");
   await shows(["s1", "e1", "e2"]);
   assert.deepEqual(errors, []);
-  console.log("PASS: type keeps epics, search keeps matches and their epics, live-only order, type counts, shared URL state, Back, scope and empty-graph recovery");
+  console.log("PASS: type keeps epics, search keeps matches and their epics, live-only order, type counts, Spotlight past hidden beads, shared URL state, Back, scope and empty-graph recovery");
 } finally {
   await browser.close();
 }
