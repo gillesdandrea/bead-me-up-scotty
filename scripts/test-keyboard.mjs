@@ -41,6 +41,15 @@ try {
  assert.equal(await selected().first().getAttribute('data-keyboard-bead-id'),ids[1]);
  await page.keyboard.press('k');
  assert.equal(await selected().first().getAttribute('data-keyboard-bead-id'),ids[0]);
+ // A select owns the keyboard while open or focused, and gives it back afterwards.
+ const sort=page.getByRole('combobox',{name:'Sort board cards',exact:true}), sortMenu=page.getByRole('listbox');
+ await sort.click(); await sortMenu.waitFor();
+ await page.keyboard.press('?'); assert.equal(await page.getByRole('dialog').count(),0,'shortcuts are off while a select is open');
+ await page.keyboard.press('Escape'); await sortMenu.waitFor({state:'hidden'});
+ await chord('f'); assert.ok(await sort.isVisible(),'shortcuts are off while a select has focus');
+ await item(ids[0]).focus(); await page.keyboard.press('j');
+ assert.equal(await selected().first().getAttribute('data-keyboard-bead-id'),ids[1],'shortcuts work again after a select was used');
+ await page.keyboard.press('k');
  for(const key of ['n','e','c','s','p']) {await page.keyboard.press(key);assert.equal(await page.getByRole('dialog').count(),0,`read-only ${key} must not open an editor`);}
  assert.equal(writes.length,0);
  await item('ready-a').focus(); await page.keyboard.press('Enter');

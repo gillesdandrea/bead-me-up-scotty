@@ -29,7 +29,8 @@ interface KeyboardActions {
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return !!target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+  // A focused select trigger takes typed letters itself, to jump to an option.
+  return !!target.closest('input, textarea, select, [data-slot="select-trigger"], [contenteditable]:not([contenteditable="false"])');
 }
 
 function isNativeControlActivation(target: EventTarget | null, key: string): boolean {
@@ -39,9 +40,10 @@ function isNativeControlActivation(target: EventTarget | null, key: string): boo
 }
 
 function hasOpenOverlay(ignoreBeadDrawer = false): boolean {
+  // A closed select keeps its popup mounted, so only an open one counts.
   return Array.from(
     document.querySelectorAll(
-      '[data-slot="dialog-content"], [data-slot="sheet-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"]',
+      '[data-slot="dialog-content"], [data-slot="sheet-content"], [data-slot="dropdown-menu-content"], [data-slot="select-content"][data-open]',
     ),
   ).some((overlay) => !(ignoreBeadDrawer && overlay.hasAttribute("data-bead-drawer")));
 }

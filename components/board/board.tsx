@@ -23,6 +23,7 @@ import { useUrlFilters } from "@/hooks/use-url-filters";
 import { useUrlState } from "@/hooks/use-url-state";
 import { isBlocked, childrenCountMap } from "@/lib/beads-view";
 import { FilterBar } from "@/components/filter-bar";
+import { OptionSelect } from "@/components/option-select";
 import { matchesFilters, facetCounts, labelOptionsFrom, assigneeOptionsFrom } from "@/lib/filters";
 import {
   buildBoardColumns,
@@ -247,31 +248,29 @@ export function Board() {
           counts={counts}
         />
 
-        <label
-          className="flex h-9 flex-shrink-0 items-center gap-[7px] rounded-[9px] border border-border bg-[var(--surface-2)] px-[10px] text-[12.5px] text-[var(--text-2)]"
+        <OptionSelect
+          aria-label="Sort board cards"
+          heading="Sort"
+          prefix={<span>Sort</span>}
           title={
             boardPrefs.sortMode === "manual"
               ? "Drag to reorder cards or move them between status columns"
               : "Drag between status columns; choose Manual to reorder within a column"
           }
-        >
-          <span className="font-medium">Sort</span>
-          <select
-            aria-label="Sort board cards"
-            value={boardPrefs.sortMode}
-            onChange={(e) =>
-              setBoardPrefs({
-                ...boardPrefs,
-                sortMode: e.target.value as BoardSortMode,
-              })
-            }
-            className="cursor-pointer border-none bg-transparent text-[12.5px] font-semibold text-[var(--text)] outline-none"
-          >
-            <option value="priority">Priority</option>
-            <option value="updated">Recently updated</option>
-            <option value="manual">Manual</option>
-          </select>
-        </label>
+          value={boardPrefs.sortMode}
+          onValueChange={(value) =>
+            setBoardPrefs({
+              ...boardPrefs,
+              sortMode: value as BoardSortMode,
+            })
+          }
+          options={[
+            { value: "priority", label: "Priority" },
+            { value: "updated", label: "Recently updated" },
+            { value: "manual", label: "Manual" },
+          ]}
+          className="h-9 flex-shrink-0 cursor-pointer gap-[6px] rounded-[9px] border border-border bg-[var(--surface-2)] px-[11px] text-[12.5px] font-medium text-[var(--text-2)] outline-none *:data-[slot=select-value]:text-[var(--text)]"
+        />
 
         {hasCustomStatuses && (
           <label className="flex h-9 flex-shrink-0 items-center gap-2 rounded-[9px] border border-border bg-[var(--surface-2)] px-[10px] text-[12.5px] text-[var(--text-2)]">
@@ -321,20 +320,20 @@ export function Board() {
                   dropTarget={dropColumn?.id === col.id}
                   control={
                     col.id === "done" ? (
-                      <select
-                        value={doneWindow ?? ""}
-                        onChange={(e) =>
-                          setDoneWindow(e.target.value === "" ? null : Number(e.target.value))
-                        }
+                      <OptionSelect
+                        aria-label="Done column time window"
+                        value={doneWindow === null ? "" : String(doneWindow)}
+                        onValueChange={(value) => setDoneWindow(value === "" ? null : Number(value))}
                         title="Show only beads closed within this window"
-                        className="cursor-pointer rounded-[7px] border border-border bg-[var(--surface-2)] px-[7px] py-[3px] text-[11px] text-[var(--text-2)] outline-none"
-                      >
-                        <option value="">All time</option>
-                        <option value="7">Last 7 days</option>
-                        <option value="28">Last 4 weeks</option>
-                        <option value="90">Last 3 months</option>
-                        <option value="365">Last 12 months</option>
-                      </select>
+                        options={[
+                          { value: "", label: "All time" },
+                          { value: "7", label: "Last 7 days" },
+                          { value: "28", label: "Last 4 weeks" },
+                          { value: "90", label: "Last 3 months" },
+                          { value: "365", label: "Last 12 months" },
+                        ]}
+                        className="h-auto cursor-pointer gap-1 rounded-[7px] border border-border bg-[var(--surface-2)] px-[7px] py-[3px] text-[11px] text-[var(--text-2)] outline-none [&_svg:not([class*='size-'])]:size-3"
+                      />
                     ) : undefined
                   }
                 />

@@ -3,6 +3,7 @@ import * as React from "react";
 import { Command } from "cmdk";
 import { useApp } from "@/components/app-context";
 import { Icon } from "@/components/icons";
+import { OptionSelect } from "@/components/option-select";
 import { useAddDep } from "@/hooks/use-beads";
 import { filterDepCandidates } from "@/lib/dep-picker";
 import { catColor, statusLabel, typeLabel } from "@/lib/beads-view";
@@ -94,17 +95,15 @@ export function DependencyEditor({ bead, onDone }: { bead: Bead; onDone: () => v
         </Command>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <select
+        {/* Hierarchy stays in the Parent/Subtasks controls. Preserve the existing dependency choices. */}
+        <OptionSelect
           aria-label="Dependency type"
           value={type}
-          onChange={event => setType(event.target.value as DepType)}
+          onValueChange={value => setType(value as DepType)}
           disabled={disabled}
+          options={[{ value: "blocks", label: "blocked by" }, { value: "related", label: "related" }]}
           className="h-8 min-w-0 flex-1 rounded-[9px] border border-border bg-[var(--surface-2)] px-2 text-[12.5px]"
-        >
-          {/* Hierarchy stays in the Parent/Subtasks controls. Preserve the existing dependency choices. */}
-          <option value="blocks">blocked by</option>
-          <option value="related">related</option>
-        </select>
+        />
         <button type="button" aria-label="Cancel dependency" disabled={disabled} onClick={onDone} className="h-8 rounded-md border border-border px-3 text-[12px]">Cancel</button>
         <button type="button" disabled={disabled || !selected} onClick={add} className="h-8 rounded-md bg-[var(--brand)] px-3 text-[12px] font-[550] text-white">Add</button>
       </div>

@@ -22,10 +22,11 @@ try {
  assert.match(await dialog.getByRole('link',{name:'Release notes and update instructions'}).getAttribute('href'),/v0.2.0$/);
  await dialog.getByRole('button',{name:'Not now',exact:true}).click();
  await page.getByRole('button',{name:'Settings',exact:true}).click();
- const channel=page.getByRole('combobox',{name:'Update channel'});assert.equal(await channel.inputValue(),'stable');
- await channel.selectOption('development');
+ const channel=page.getByRole('combobox',{name:'Update channel'});assert.match(await channel.innerText(),/^Stable/);
+ const pickChannel=async name=>{await channel.click();await page.getByRole('option',{name}).click();};
+ await pickChannel(/^Development/);
  await page.getByRole('button',{name:/Development update available/}).waitFor();
- await channel.selectOption('stable');await badge.waitFor();
+ await pickChannel(/^Stable/);await badge.waitFor();
  const toggle=page.getByRole('switch',{name:'Check for new versions'});await toggle.click();
  await badge.waitFor({state:'hidden'});const before=checks;
  await page.reload();await page.getByRole('combobox',{name:'Update channel'}).waitFor();assert.equal(checks,before,'disabled checks remain disabled across reloads');

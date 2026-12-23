@@ -15,6 +15,7 @@ import {
 import "@xyflow/react/dist/style.css";
 import { Icon, typeIconName } from "@/components/icons";
 import { useApp } from "@/components/app-context";
+import { OptionSelect } from "@/components/option-select";
 import { useAddDep } from "@/hooks/use-beads";
 import { catColor, typeColor, childrenOf } from "@/lib/beads-view";
 import { buildEpicGraphScope, graphDependencyLayers } from "@/lib/graph-epic";
@@ -331,23 +332,25 @@ export function GraphView() {
             )}
           </span>
         </div>
-        <select
+        <OptionSelect
           aria-label="Graph scope"
           value={effectiveEpicId}
-          onChange={(event) => {
-            setEpicId(event.target.value);
+          onValueChange={(value) => {
+            setEpicId(value);
             setFocusId(null);
           }}
-          title="Scope the graph to an epic and its descendants"
+          heading="Graph scope"
+          title={
+            effectiveEpicId
+              ? `${effectiveEpicId} · ${epics.find((epic) => epic.id === effectiveEpicId)?.title ?? ""}`
+              : "Scope the graph to an epic and its descendants"
+          }
+          options={[
+            { value: "", label: "All beads" },
+            ...epics.map((epic) => ({ value: epic.id, label: `${epic.id} · ${epic.title}` })),
+          ]}
           className="h-9 max-w-[280px] flex-shrink-0 cursor-pointer rounded-[9px] border border-border bg-[var(--surface-2)] px-[10px] text-[12.5px] font-[550] text-[var(--text-2)] outline-none hover:bg-[var(--surface-3)]"
-        >
-          <option value="">All beads</option>
-          {epics.map((epic) => (
-            <option key={epic.id} value={epic.id}>
-              {epic.id} · {epic.title}
-            </option>
-          ))}
-        </select>
+        />
         <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[var(--text-2)]">
           <input type="checkbox" checked={spotlight} className="accent-[var(--brand)]"
             onChange={e => { setSpotlight(e.target.checked); setFocusId(null); }} />
